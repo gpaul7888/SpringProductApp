@@ -16,6 +16,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.ResourceAccessException;
 
+/**
+ * FILE ROLE: Unit tests for ProductSummaryService fan-out and fallback behaviour.
+ * WHY IT EXISTS: Proves normal aggregation works AND that auth-service downtime
+ * degrades gracefully to JWT claims instead of failing the dashboard request.
+ *
+ * CONNECTIONS: Tests product/ProductSummaryService.java with mocked
+ * ProductRepository and client/UserClient.java.
+ */
 @ExtendWith(MockitoExtension.class)
 class ProductSummaryServiceTest {
 
@@ -38,6 +46,7 @@ class ProductSummaryServiceTest {
 
     @Test
     void combinesTheRemoteProfileWithLocalStatistics() {
+        // Happy path: auth-service returns profile, combined with all 3 stubbed DB numbers.
         UserProfile profile = new UserProfile(ALICE.id(), "alice@example.com", "Alice Liddell", "USER");
         when(userClient.currentUser("Bearer token")).thenReturn(profile);
 
@@ -52,6 +61,7 @@ class ProductSummaryServiceTest {
 
     @Test
     void degradesGracefullyWhenAuthServiceIsDown() {
+        // Failure path: simulate connection refused and assert JWT fallback + local stats still succeed.
         when(userClient.currentUser("Bearer token")).thenThrow(new ResourceAccessException("connection refused"));
 
         ProductSummary summary = summaryService.summarize(ALICE);

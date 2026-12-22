@@ -9,6 +9,21 @@
 		dependency versions from here, but has NO compile-time dependency on another service.
 		Services talk to each other only over HTTP (loose coupling).
 	-->
+	<!--
+		============================================================================
+		FILE ROLE: Root aggregator + parent POM (Maven build blueprint).
+		WHY IT EXISTS: Centralises the Java version, Spring Boot parent, Spring Cloud
+		BOM, and springdoc version so all 4 backend services stay aligned without
+		duplicating version numbers.
+		CONNECTIONS:
+		  - Listed <modules> are built together by `./mvnw`:
+		      discovery-server/pom.xml, api-gateway/pom.xml,
+		      auth-service/pom.xml, product-service/pom.xml
+		  - Each module declares this file as its <parent>, inheriting versions only
+		    (zero compile-time dependency between services).
+		DATA FLOW: Build-time only. Runtime traffic flows strictly over HTTP.
+		============================================================================
+	-->
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>

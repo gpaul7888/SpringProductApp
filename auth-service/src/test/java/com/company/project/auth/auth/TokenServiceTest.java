@@ -21,6 +21,14 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+/**
+ * FILE ROLE: Unit test for TokenService RS256 signing and claims.
+ * WHY IT EXISTS: Proves tokens minted with the private RSA key verify cleanly
+ * with only the public key and contain the claims downstream services depend on.
+ *
+ * CONNECTIONS: Exercises auth/TokenService.java, config/JwtKeyConfig.java,
+ * config/JwtProperties.java, and user/AppUser.java.
+ */
 class TokenServiceTest {
 
     private final RSAKey key = JwtKeyConfig.generateRsaKey();
@@ -28,15 +36,21 @@ class TokenServiceTest {
 
     @Test
     void issuesTokenThatVerifiesWithThePublicKeyAndCarriesUserClaims() throws Exception {
+        // Freeze time so token issuance is deterministic.
         Clock clock = Clock.fixed(Instant.now(), ZoneOffset.UTC);
+        // Construct TokenService using a real Nimbus encoder backed by the generated RSA keypair.
         TokenService tokenService = new TokenService(new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key))), properties, clock);
+        // Build an in-memory user and assign a synthetic UUID via reflection (normally DB-generated).
         AppUser user = new AppUser("ada@example.com", "Ada Lovelace", "{noop}x", Role.USER);
         UUID id = UUID.randomUUID();
         ReflectionTestUtils.setField(user, "id", id);
 
+        // Mint the JWT + AuthResponse.
         AuthResponse response = tokenService.issueFor(user);
 
+        // Decode using ONLY the public key (simulating product-service verification).
         Jwt jwt = NimbusJwtDecoder.withPublicKey(key.toRSAPublicKey()).build().decode(response.accessToken());
+        // Assert every claim and response field matches the contract.
         assertThat(jwt.getSubject()).isEqualTo(id.toString());
         assertThat(jwt.getClaimAsString("iss")).isEqualTo("test-issuer");
         assertThat(jwt.getClaimAsString(TokenService.CLAIM_EMAIL)).isEqualTo("ada@example.com");

@@ -1,8 +1,25 @@
+# ==============================================================================
+# FILE ROLE: Runtime configuration for auth-service (:8082).
+# WHY IT EXISTS: Wires virtual threads, PostgreSQL (auth_db), Flyway, JPA
+# validation, RFC 9457 problem details, JWT issuer/TTL, and Eureka registration.
+# CONNECTIONS:
+#   - app.jwt.* binds to config/JwtProperties.java.
+#   - DB schema in auth_db is applied by db/migration/V1__create_app_user.sql.
+#   - Registers with discovery-server (:8761) as "auth-service" so api-gateway
+#     and product-service can discover it by name.
+# DATA FLOW: api-gateway / product-service -> :8082 -> auth_db (localhost:5432).
+# CRUD FLOW - PREVIOUS FILE: AuthServiceApplication.java (loads config at boot)
+# CRUD FLOW - NEXT FILE:     config/JwtProperties.java & PostgreSQL auth_db
+# ==============================================================================
 server:
+  # HTTP port for auth-service (overridable via PORT env var).
   port: ${PORT:8082}
+  # Trust X-Forwarded-* headers from api-gateway for consistency across services.
+  forward-headers-strategy: framework
 
 spring:
   application:
+    # Service name registered in Eureka and used in lb://auth-service / http://auth-service.
     name: auth-service
   threads:
     virtual:
@@ -10,40 +27,63 @@ spring:
       # a scarce platform thread, so the service scales without reactive code.
       enabled: true
   datasource:
+    # JDBC URL pointing at auth-service's own PostgreSQL database (auth_db).
     url: ${DB_URL:jdbc:postgresql://localhost:5432/auth_db}
+    # Database login username.
     username: ${DB_USERNAME:postgres}
     # Local-development default only. Always override with the DB_PASSWORD env var elsewhere.
     password: ${DB_PASSWORD:7888}
   jpa:
+    # Disable Open Session in View so DB connections are not held open while rendering JSON.
     open-in-view: false
     hibernate:
+      # Verify entity annotations match Flyway's schema instead of auto-mutating tables.
       ddl-auto: validate
   flyway:
+    # Run SQL migrations from db/migration/ automatically before JPA starts validating.
     enabled: true
   mvc:
     problemdetails:
+      # Emit RFC 9457 application/problem+json for Spring MVC errors by default.
       enabled: true
 
 app:
   jwt:
+    # Value written into every JWT `iss` claim and verified on decode.
     issuer: ${JWT_ISSUER:product-platform-auth}
+    # Lifetime of issued access tokens (parsed into java.time.Duration).
     access-token-ttl: ${JWT_TTL:1h}
+    # Optional persistent RSA keypair (when unset, generates an ephemeral key for local dev).
+    key-id: ${JWT_KEY_ID:}
+    private-key-pem: ${JWT_PRIVATE_KEY_PEM:}
+    public-key-pem: ${JWT_PUBLIC_KEY_PEM:}
+  # Optional one-time ADMIN account bootstrapper (inactive unless both email & password are set).
+  bootstrap-admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    full-name: ${ADMIN_NAME:Administrator}
 
 eureka:
   client:
     service-url:
+      # Eureka server endpoint where auth-service registers itself.
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Poll the service registry every 5 seconds.
     registry-fetch-interval-seconds: 5
   instance:
+    # Hostname registered in Eureka (localhost for local dev).
     hostname: ${EUREKA_HOSTNAME:localhost}
+    # Prefer hostname over dynamic LAN IP.
     prefer-ip-address: false
 
 management:
   endpoints:
     web:
       exposure:
+        # Expose /actuator/health and /actuator/info endpoints.
         include: health,info
   endpoint:
     health:
       probes:
+        # Enable Kubernetes-style liveness/readiness health probe endpoints.
         enabled: true

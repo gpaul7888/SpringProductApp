@@ -1,10 +1,25 @@
+# ==============================================================================
+# FILE ROLE: Runtime configuration for product-service (:8081).
+# WHY IT EXISTS: Enables forwarded-header trust (so Location headers point to
+# api-gateway :8090), virtual threads, PostgreSQL (product_db), Flyway, bounded
+# paging, RFC 9457 errors, auth-service logical URLs, and Eureka registration.
+# CONNECTIONS:
+#   - app.auth-service.* binds to config/AuthServiceProperties.java.
+#   - DB schema applied by V1__init_schema.sql & V2__add_ownership_and_audit.sql.
+#   - Resolves "http://auth-service" via discovery-server (:8761).
+# DATA FLOW: api-gateway -> :8081 -> product_db (:5432) & auth-service (:8082).
+# CRUD FLOW - PREVIOUS FILE: ProductServiceApplication.java (loads config at boot)
+# CRUD FLOW - NEXT FILE:     config/AuthServiceProperties.java & PostgreSQL product_db
+# ==============================================================================
 server:
+  # HTTP port for product-service (overridable via PORT env var).
   port: ${PORT:8081}
   # Trust X-Forwarded-* headers from the gateway (correct Location headers, redirects, etc.).
   forward-headers-strategy: framework
 
 spring:
   application:
+    # Logical service name registered in Eureka (matches lb://product-service in api-gateway).
     name: product-service
   threads:
     virtual:
@@ -12,52 +27,70 @@ spring:
       # an explicit virtual-thread fan-out as well.
       enabled: true
   datasource:
+    # JDBC URL pointing to product-service's isolated PostgreSQL database (product_db).
     url: ${DB_URL:jdbc:postgresql://localhost:5432/product_db}
+    # Database login username.
     username: ${DB_USERNAME:postgres}
     # Local-development default only. Always override with the DB_PASSWORD env var elsewhere.
     password: ${DB_PASSWORD:7888}
   jpa:
+    # Prevent lazy-loading / held DB connections during JSON serialisation.
     open-in-view: false
     hibernate:
+      # Validate entity mappings against Flyway migrations instead of mutating schema.
       ddl-auto: validate
   flyway:
+    # Apply V1 and V2 SQL migrations automatically at startup.
     enabled: true
   data:
     web:
       pageable:
+        # Cap ?size= query param at 100 rows to protect DB/memory from huge page requests.
         max-page-size: 100
   mvc:
     problemdetails:
+      # Enable RFC 9457 application/problem+json responses for MVC errors.
       enabled: true
   cloud:
     loadbalancer:
       cache:
+        # Refresh resolved auth-service instance list every 5 seconds.
         ttl: 5s
 
 app:
   auth-service:
     # Logical service names - resolved through Eureka by the @LoadBalanced clients.
     base-url: http://auth-service
+    # Public key set URI fetched lazily by JwtDecoderConfig.
     jwk-set-uri: http://auth-service/.well-known/jwks.json
+    # Expected `iss` claim in incoming JWTs (must match auth-service app.jwt.issuer).
     issuer: ${JWT_ISSUER:product-platform-auth}
+    # Fail fast if auth-service TCP connection cannot be established within 2s.
     connect-timeout: 2s
+    # Upper time limit waiting for auth-service HTTP response.
     read-timeout: 3s
 
 eureka:
   client:
     service-url:
+      # Eureka server endpoint for registration and auth-service discovery.
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Refresh local registry copy every 5 seconds.
     registry-fetch-interval-seconds: 5
   instance:
+    # Register as localhost during local development.
     hostname: ${EUREKA_HOSTNAME:localhost}
+    # Avoid dynamic LAN IPs changing registrations.
     prefer-ip-address: false
 
 management:
   endpoints:
     web:
       exposure:
+        # Expose /actuator/health and /actuator/info endpoints.
         include: health,info
   endpoint:
     health:
       probes:
+        # Enable liveness/readiness health probe endpoints.
         enabled: true

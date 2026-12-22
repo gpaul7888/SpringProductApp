@@ -1,3 +1,9 @@
+/**
+ * FILE ROLE: SSR render-mode policy per route.
+ * WHY IT EXISTS: Forces RenderMode.Client because auth tokens live in browser
+ * localStorage and all product data is fetched at runtime after login.
+ * CONNECTIONS: Passed to provideServerRendering(withRoutes(...)) in app.config.server.ts.
+ */
 import { RenderMode, ServerRoute } from '@angular/ssr';
 
 /**

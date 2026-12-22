@@ -1,3 +1,9 @@
+/*
+ * FILE ROLE: Scoped layout styles for the products dashboard (products-page.html).
+ * WHY IT EXISTS: Arranges the stat cards grid, two-column editor/list layout
+ * (collapsing to one column on mobile), selected-row highlight, and pagination bar.
+ * CONNECTIONS: Attached via styleUrl in products-page.ts; uses tokens from src/styles.css.
+ */
 .intro {
   margin-bottom: 1.5rem;
 }

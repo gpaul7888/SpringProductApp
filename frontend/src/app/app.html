@@ -1,13 +1,25 @@
+<!--
+  FILE ROLE: Root application shell template.
+  WHY IT EXISTS: Renders the shared top navigation bar (showing current user name
+  and Log out button from auth.user() signal) and swaps active pages in <router-outlet />.
+  CONNECTIONS: Bound to app.ts (styled by app.css + global styles.css).
+  CRUD FLOW - PREVIOUS FILE: main.ts -> app.ts (mounts <app-root>)
+  CRUD FLOW - NEXT FILE:     app.routes.ts -> login-page.html / signup-page.html / products-page.html
+-->
 <header class="topbar">
+  <!-- Navigates back to root (redirects to /products or /login via authGuard). -->
   <a class="brand" routerLink="/">Product Platform</a>
+  <!-- Show signed-in user's name and Log out button only when auth.user() signal is non-null. -->
   @if (auth.user(); as user) {
     <div class="session">
       <span class="who">{{ user.fullName }}</span>
+      <!-- Triggers AuthService.logout(), clearing localStorage and routing to /login. -->
       <button type="button" class="btn btn-ghost" (click)="auth.logout()">Log out</button>
     </div>
   }
 </header>
 
 <main class="page">
+  <!-- Placeholder where Angular renders LoginPage, SignupPage, or ProductsPage. -->
   <router-outlet />
 </main>

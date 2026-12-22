@@ -1,3 +1,14 @@
+/**
+ * FILE ROLE: TypeScript interfaces for authentication payloads and browser session.
+ * WHY IT EXISTS: Mirrors auth-service Java records (UserResponse, AuthResponse,
+ * LoginRequest, SignupRequest) so frontend/backend field mismatches are caught at build time.
+ *
+ * CONNECTIONS: Imported by auth.service.ts (and transitively login-page.ts / signup-page.ts).
+ *
+ * CRUD DATA FLOW (auth payload types):
+ * - PREVIOUS FILE: login-page.ts / signup-page.ts (builds LoginRequest / SignupRequest)
+ * - NEXT FILE:     auth.service.ts (mirrors auth-service DTOs: AuthResponse, UserResponse)
+ */
 /** Mirrors auth-service's UserResponse record. */
 export interface User {
   id: string;

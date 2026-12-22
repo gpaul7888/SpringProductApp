@@ -1,3 +1,8 @@
+/*
+ * FILE ROLE: Shared card layout styles for login-page.html and signup-page.html.
+ * WHY IT EXISTS: Keeps both auth forms visually consistent without duplicating CSS.
+ * CONNECTIONS: Referenced via styleUrl in login-page.ts and signup-page.ts.
+ */
 .auth-card {
   max-width: 420px;
   margin: 2rem auto 0;

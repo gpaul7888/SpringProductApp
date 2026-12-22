@@ -1,0 +1,226 @@
+================================================================================
+PRODUCT PLATFORM — REQUIREMENTS & DEPENDENCIES (requirement.txt)
+================================================================================
+
+This file lists every runtime, tool, database, environment setting, backend
+Maven dependency, and frontend npm package needed to install and run this
+project.
+
+NOTE ON THIS MACHINE'S ISOLATION RULE (from CLAUDE.md):
+- This project requires Java 25. Other projects on this computer use Java 8/7.
+- Do NOT install/upgrade a global JDK, Maven, or Node, and do NOT modify
+  ~/.bashrc, ~/.profile, ~/.mavenrc, or ~/.m2/settings.xml.
+- Use the project-local toolchains (.jdk/ and .node/) via `source env.sh` and
+  always run `./mvnw` (never plain `mvn`).
+
+
+--------------------------------------------------------------------------------
+1. SYSTEM / HARDWARE REQUIREMENTS
+--------------------------------------------------------------------------------
+- OS: Linux / macOS (bash) or Windows (cmd / PowerShell)
+- RAM: 8 GB minimum (use `-Xmx256m` per Java service when running all 4 together;
+  start-all.sh already applies this automatically)
+- Network: Internet access required on first build/install to download Maven
+  artifacts (~/.m2) and npm packages (frontend/node_modules/)
+
+
+--------------------------------------------------------------------------------
+2. REQUIRED RUNTIMES & TOOLS (EXACT PROJECT VERSIONS)
+--------------------------------------------------------------------------------
+| Tool             | Required       | Installed locally / Configured in repo     |
+|------------------|----------------|--------------------------------------------|
+| Java (JDK)       | 25 (LTS)       | Temurin 25.0.5.1+2 in `.jdk/` (not in git) |
+| Apache Maven     | via wrapper    | Maven 3.9.11 via `./mvnw` / `mvnw.cmd`     |
+|                  |                | (wrapperVersion 3.3.4)                     |
+| Node.js          | 20+            | v24.24.0 in `.node/` (not in git)          |
+| npm              | 11.x           | npm@11.16.0 (packageManager in package.json)|
+| PostgreSQL       | 16 (or compat) | Local install on :5432 OR Docker Compose   |
+| Docker + Compose | Optional       | Only needed when DB_MODE=docker or building Dockerfiles |
+| git              | Optional       | Source control / cloning the repository    |
+| curl             | Optional       | Used in run.txt API smoke-test commands    |
+| psql             | Optional       | Manual DB creation when DB_MODE=postgres   |
+| VS Code          | Optional       | Launched isolated via `./open-vscode.sh`   |
+
+Local toolchain setup (if cloning onto a fresh machine without .jdk/ or .node/):
+- Option A (isolated, recommended on multi-Java machines):
+  Place JDK 25 under `.jdk/jdk-25*` and Node 20+/24 under `.node/`.
+  Both `env.sh` and `mvnw` pick them up automatically; both are gitignored.
+- Option B (dedicated machine with no Java 8 conflict):
+  Install JDK 25 and Node 20+ normally. `env.sh` falls back to system java/node
+  when `.jdk/` and `.node/` are absent.
+
+
+--------------------------------------------------------------------------------
+3. DATABASE & INFRASTRUCTURE REQUIREMENTS
+--------------------------------------------------------------------------------
+PostgreSQL on localhost:5432 with TWO separate databases (database-per-service):
+- `auth_db`     (used by auth-service :8082)
+- `product_db`  (used by product-service :8081)
+
+Default local-development credentials:
+- Host:     localhost
+- Port:     5432
+- Username: postgres
+- Password: 7888   (override via DB_PASSWORD env var / `.env`)
+
+Schema creation:
+- Do NOT create tables manually. Flyway creates and migrates tables on startup:
+  * auth-service/src/main/resources/db/migration/V1__create_app_user.sql
+  * product-service/src/main/resources/db/migration/V1__init_schema.sql
+  * product-service/src/main/resources/db/migration/V2__add_ownership_and_audit.sql
+  * product-service/src/main/resources/db/migration/V3__add_product_name_trgm_index.sql
+    (enables pg_trgm extension for fast substring search; needs pg_trgm available)
+
+Docker alternative (when no local PostgreSQL is installed):
+- Image: `postgres:16-alpine` (configured in compose.yaml)
+- Container name: `product-platform-postgres`
+- Init script: `docker/postgres/init/01-create-databases.sql` creates `auth_db`
+  (compose.yaml creates `product_db` automatically via POSTGRES_DB)
+- WARNING: Do NOT start Docker Postgres if local PostgreSQL is already bound
+  to port 5432 (port conflict).
+
+
+--------------------------------------------------------------------------------
+4. ENVIRONMENT FILE & CONFIGURATION VARIABLES
+--------------------------------------------------------------------------------
+Create `.env` from `.env.example` (never commit `.env`):
+  cp .env.example .env
+
+Keys in `.env`:
+- DB_MODE=postgres | docker    (selects local PostgreSQL vs Docker Compose)
+- DB_PASSWORD=7888             (PostgreSQL password; matches app defaults)
+
+Optional backend environment variables (with local defaults):
+- PORT                (discovery: 8761, product: 8081, auth: 8082, gateway: 8090)
+- DB_URL              (auth: jdbc:postgresql://localhost:5432/auth_db
+                       product: jdbc:postgresql://localhost:5432/product_db)
+- DB_USERNAME         (default: postgres)
+- DB_PASSWORD         (default: 7888)
+- EUREKA_URL          (default: http://localhost:8761/eureka)
+- EUREKA_HOSTNAME     (default: localhost)
+- JWT_ISSUER          (default: product-platform-auth — must match in both services)
+- JWT_TTL             (default: 1h — auth-service only)
+- JWT_KEY_ID          (optional — auth-service JWK `kid` for persistent PEM keys)
+- JWT_PRIVATE_KEY_PEM (optional — PKCS#8 RSA private key PEM; avoids logout on restart)
+- JWT_PUBLIC_KEY_PEM  (optional — X.509 RSA public key PEM paired with private key)
+- ADMIN_EMAIL         (optional — auth-service seeds ADMIN account if paired with ADMIN_PASSWORD)
+- ADMIN_PASSWORD      (optional — password for bootstrapped ADMIN account)
+- ADMIN_NAME          (optional — default: Administrator)
+- API_GATEWAY_URL     (optional — default: http://localhost:8090, used by frontend/src/server.ts)
+- FRONTEND_ORIGIN     (default: http://localhost:4200 — api-gateway CORS)
+- TRUSTED_PROXIES     (default: 127\.0\.0\.1|0:0:0:0:0:0:0:1 — api-gateway)
+
+
+--------------------------------------------------------------------------------
+5. REQUIRED NETWORK PORTS (MUST BE FREE)
+--------------------------------------------------------------------------------
+- 5432 : PostgreSQL (auth_db + product_db)
+- 8761 : discovery-server (Eureka registry)
+- 8081 : product-service
+- 8082 : auth-service
+- 8090 : api-gateway
+- 4200 : Angular dev server (ng serve)
+- 4000 : Angular SSR Express server (only if running serve:ssr:frontend)
+
+(Note: port 8080 is intentionally avoided because other local apps/Tomcat use it.)
+
+
+--------------------------------------------------------------------------------
+6. BACKEND MAVEN DEPENDENCIES (auto-downloaded by `./mvnw`)
+--------------------------------------------------------------------------------
+Root parent (`pom.xml`):
+- org.springframework.boot:spring-boot-starter-parent     4.0.9
+- org.springframework.cloud:spring-cloud-dependencies     2025.1.4 (BOM)
+- org.springdoc:springdoc-openapi-starter-webmvc-ui       3.0.3 (managed)
+- Java version: 25
+
+discovery-server (`discovery-server/pom.xml`):
+- org.springframework.cloud:spring-cloud-starter-netflix-eureka-server
+- org.springframework.boot:spring-boot-starter-actuator
+- org.springframework.boot:spring-boot-starter-test           (test)
+
+api-gateway (`api-gateway/pom.xml`):
+- org.springframework.cloud:spring-cloud-starter-gateway-server-webflux
+- org.springframework.cloud:spring-cloud-starter-netflix-eureka-client
+- org.springframework.boot:spring-boot-starter-actuator
+- org.springframework.boot:spring-boot-starter-test           (test)
+
+auth-service (`auth-service/pom.xml`):
+- org.springframework.boot:spring-boot-starter-webmvc
+- org.springframework.boot:spring-boot-starter-validation
+- org.springframework.boot:spring-boot-starter-data-jpa
+- org.springframework.boot:spring-boot-starter-flyway
+- org.flywaydb:flyway-database-postgresql
+- org.springframework.boot:spring-boot-starter-security
+- org.springframework.boot:spring-boot-starter-security-oauth2-resource-server
+- org.springframework.boot:spring-boot-starter-actuator
+- org.springframework.cloud:spring-cloud-starter-netflix-eureka-client
+- org.springdoc:springdoc-openapi-starter-webmvc-ui
+- org.postgresql:postgresql                               (runtime)
+- org.springframework.boot:spring-boot-starter-webmvc-test   (test)
+- org.springframework.boot:spring-boot-starter-security-test (test)
+
+product-service (`product-service/pom.xml`):
+- org.springframework.boot:spring-boot-starter-webmvc
+- org.springframework.boot:spring-boot-starter-validation
+- org.springframework.boot:spring-boot-starter-data-jpa
+- org.springframework.boot:spring-boot-starter-flyway
+- org.flywaydb:flyway-database-postgresql
+- org.springframework.boot:spring-boot-starter-security
+- org.springframework.boot:spring-boot-starter-security-oauth2-resource-server
+- org.springframework.boot:spring-boot-starter-actuator
+- org.springframework.cloud:spring-cloud-starter-netflix-eureka-client
+- org.springdoc:springdoc-openapi-starter-webmvc-ui
+- org.postgresql:postgresql                               (runtime)
+- org.springframework.boot:spring-boot-starter-webmvc-test   (test)
+- org.springframework.boot:spring-boot-starter-security-test (test)
+
+(No compile-time dependency exists between microservices; they communicate over
+HTTP only. Backend unit/slice tests do NOT require PostgreSQL or Docker.)
+
+
+--------------------------------------------------------------------------------
+7. FRONTEND NPM DEPENDENCIES (`frontend/package.json`)
+--------------------------------------------------------------------------------
+Install with (inside project root):
+  source env.sh && cd frontend && npm install
+  (or `npm ci` to install exact versions from package-lock.json)
+
+Runtime dependencies:
+- @angular/common          ^22.0.0
+- @angular/compiler        ^22.0.0
+- @angular/core            ^22.0.0
+- @angular/forms           ^22.0.0
+- @angular/platform-browser ^22.0.0
+- @angular/platform-server ^22.0.0
+- @angular/router          ^22.0.0
+- @angular/ssr             ^22.0.7
+- express                  ^5.1.0
+- rxjs                     ~7.8.0
+- tslib                    ^2.3.0
+
+Dev / build / test dependencies:
+- @angular/build           ^22.0.7
+- @angular/cli             ^22.0.7
+- @angular/compiler-cli    ^22.0.0
+- @types/express           ^5.0.1
+- @types/node              ^20.17.19
+- jsdom                    ^28.0.0
+- prettier                 ^3.8.1
+- typescript               ~6.0.2
+- vitest                   ^4.0.8
+
+
+--------------------------------------------------------------------------------
+8. VERIFYING INSTALLATIONS (INSIDE THIS PROJECT FOLDER)
+--------------------------------------------------------------------------------
+Linux / macOS:
+  source env.sh
+  java -version       # should show openjdk 25.x
+  ./mvnw -v           # should show Maven 3.9.11 on Java 25
+  node -v             # should show v24.x (or 20+)
+  npm -v              # should show 11.x (or compatible)
+  ls frontend/node_modules/.bin/ng   # confirms frontend deps are installed
+
+Optional (verify system Java outside this project was not changed):
+  (cd /tmp && java -version && mvn -v)

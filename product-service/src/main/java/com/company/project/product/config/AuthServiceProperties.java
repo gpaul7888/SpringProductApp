@@ -16,6 +16,19 @@ import org.springframework.validation.annotation.Validated;
  * @param connectTimeout fail fast if auth-service is unreachable
  * @param readTimeout    upper bound for a single call
  */
+/**
+ * FILE ROLE: Typed configuration record binding `app.auth-service.*` properties.
+ * WHY IT EXISTS: Validates URLs, issuer, and timeouts at startup so misconfigured
+ * service-to-service settings fail fast instead of breaking at first request.
+ *
+ * DATA FLOW: application.yml (or env vars like JWT_ISSUER) ->
+ * ProductServiceApplication (@ConfigurationPropertiesScan) ->
+ * config/HttpClientConfig.java and config/JwtDecoderConfig.java.
+ *
+ * CRUD DATA FLOW (config wiring):
+ * - PREVIOUS FILE: product-service/src/main/resources/application.yml
+ * - NEXT FILE:     config/HttpClientConfig.java & config/JwtDecoderConfig.java
+ */
 @Validated
 @ConfigurationProperties(prefix = "app.auth-service")
 public record AuthServiceProperties(

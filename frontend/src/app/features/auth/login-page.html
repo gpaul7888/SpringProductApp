@@ -1,14 +1,27 @@
+<!--
+  FILE ROLE: Login form template (/login route).
+  WHY IT EXISTS: Captures email and password, displays validation hints and backend
+  error alerts, and links to /signup.
+  DATA FLOW: User submits -> login-page.ts submit() -> auth.service.ts -> /api/auth/login.
+  CONNECTIONS: Bound to login-page.ts; styled by auth-pages.css and src/styles.css.
+  CRUD FLOW - PREVIOUS FILE: browser user input (rendered inside app.html via app.routes.ts)
+  CRUD FLOW - NEXT FILE:     login-page.ts (submit())
+  CRUD FLOW - RETURN FLOW:   renders `error()` signal from login-page.ts
+-->
 <section class="card auth-card">
-  <h1>Welcome back Bro</h1>
+  <h1>Welcome back</h1>
   <p class="muted">Log in to manage your products.</p>
 
+  <!-- Backend/network error banner driven by error() signal. -->
   @if (error(); as message) {
     <div class="alert alert-error" role="alert">{{ message }}</div>
   }
 
+  <!-- Reactive login form; submit() checks validity before calling /api/auth/login. -->
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <div class="field">
       <label for="email">Email</label>
+      <!-- Bound to LoginPage.form.controls.email. -->
       <input id="email" type="email" formControlName="email" autocomplete="email" />
       @if (form.controls.email.touched && form.controls.email.invalid) {
         <span class="hint">Enter a valid email address.</span>
@@ -17,16 +30,19 @@
 
     <div class="field">
       <label for="password">Password</label>
+      <!-- Bound to LoginPage.form.controls.password. -->
       <input id="password" type="password" formControlName="password" autocomplete="current-password" />
       @if (form.controls.password.touched && form.controls.password.invalid) {
         <span class="hint">Password is required.</span>
       }
     </div>
 
+    <!-- Disabled while submitting() signal is true to prevent duplicate POST calls. -->
     <button type="submit" class="btn full" [disabled]="submitting()">
       {{ submitting() ? 'Logging in…' : 'Log in' }}
     </button>
   </form>
 
+  <!-- Client-side link to /signup route. -->
   <p class="switch">No account yet? <a routerLink="/signup">Create one</a></p>
 </section>

@@ -3,6 +3,16 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
+	<!--
+		============================================================================
+		FILE ROLE: Maven descriptor for auth-service (identity & JWT issuer).
+		WHY IT EXISTS: Pulls in Web MVC, Validation, JPA, Flyway + PostgreSQL,
+		Spring Security + OAuth2 Resource Server, Eureka client, and springdoc.
+		CONNECTIONS:
+		  - Inherits versions from root pom.xml.
+		  - No dependency on product-service (loose coupling over HTTP only).
+		============================================================================
+	-->
 	<parent>
 		<groupId>com.company.project</groupId>
 		<artifactId>product-platform</artifactId>

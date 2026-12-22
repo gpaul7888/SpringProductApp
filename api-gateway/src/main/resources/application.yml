@@ -1,9 +1,27 @@
+# ==============================================================================
+# FILE ROLE: Routing, CORS, discovery, and proxy configuration for api-gateway.
+# WHY IT EXISTS: All gateway behaviour lives here declaratively — no custom
+# controller/filter code is needed in ApiGatewayApplication.java.
+# CONNECTIONS:
+#   - Inbound caller (dev): frontend/proxy.conf.json targets http://localhost:8090.
+#   - Discovery lookup: discovery-server (:8761) resolves lb://service-name URIs.
+#   - Downstream routes:
+#       /api/auth/**, /api/users/** -> auth-service (:8082)
+#       /api/products/**            -> product-service (:8081)
+# DATA FLOW: Browser/Proxy -> :8090 -> Eureka cache (5s TTL) -> target service.
+# CRUD FLOW - PREVIOUS FILE: frontend/proxy.conf.json (strict JSON; forwards /api/**)
+# CRUD FLOW - NEXT FILE:     discovery-server (:8761) lookup ->
+#                            product-service/.../config/SecurityConfig.java (/api/products/**)
+#                            or auth-service/.../config/SecurityConfig.java (/api/auth/**, /api/users/**)
+# CRUD FLOW - RETURN FILE:   frontend/proxy.conf.json -> frontend/.../auth.interceptor.ts
+# ==============================================================================
 server:
   # 8090 rather than the usual 8080, which is often taken by a local Apache/XAMPP install.
   port: ${PORT:8090}
 
 spring:
   application:
+    # Name under which api-gateway registers in Eureka.
     name: api-gateway
   cloud:
     loadbalancer:
@@ -16,36 +34,53 @@ spring:
           # Only callers matching this regex get X-Forwarded-* headers passed on to the services
           # (so they build links like Location with the gateway's address). Loopback only for local dev.
           trusted-proxies: ${TRUSTED_PROXIES:127\.0\.0\.1|0:0:0:0:0:0:0:1}
+          # Global CORS rules applied to all gateway routes for direct browser requests.
           globalcors:
             cors-configurations:
+              # Apply CORS policy to every path entering the gateway.
               '[/**]':
+                # Allow requests only from the Angular origin (override via FRONTEND_ORIGIN).
                 allowed-origins: ${FRONTEND_ORIGIN:http://localhost:4200}
+                # HTTP verbs permitted in cross-origin calls and preflight responses.
                 allowed-methods: [GET, POST, PUT, DELETE, OPTIONS]
+                # Permit Authorization, Content-Type, and any custom request headers.
                 allowed-headers: "*"
+                # Cache CORS preflight OPTIONS responses in the browser for 1 hour.
                 max-age: 3600
+          # Declarative URL-to-service routing table.
           routes:
+            # Route ID for authentication and user-profile endpoints.
             - id: auth-service
+              # "lb://" triggers Eureka lookup + client-side load balancing across auth-service instances.
               uri: lb://auth-service
+              # Match both /api/auth/** (signup/login) and /api/users/** (/me).
               predicates:
                 - Path=/api/auth/**,/api/users/**
+            # Route ID for all product catalogue endpoints.
             - id: product-service
+              # Resolve product-service instances dynamically via Eureka.
               uri: lb://product-service
+              # Forward every /api/products/** request to product-service.
               predicates:
                 - Path=/api/products/**
 
 eureka:
   client:
     service-url:
+      # Address of discovery-server's Eureka REST endpoint.
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Refresh the local copy of registered services every 5 seconds.
     registry-fetch-interval-seconds: 5
   instance:
     # Register as "localhost" for local development (an IP changes with your network).
     # In containers/Kubernetes set EUREKA_HOSTNAME to the container's host name.
     hostname: ${EUREKA_HOSTNAME:localhost}
+    # Advertise hostname instead of LAN IP so local restarts stay consistent.
     prefer-ip-address: false
 
 management:
   endpoints:
     web:
       exposure:
+        # Expose health, info, and /actuator/gateway/routes for inspecting active routes.
         include: health,info,gateway

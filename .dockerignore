@@ -1,0 +1,12 @@
+# Keep local toolchains, build artifacts, secrets, and IDE state out of Docker build contexts.
+.git
+.env
+.jdk
+.node
+.vscode
+.vscode-isolated
+logs
+**/target
+frontend/node_modules
+frontend/dist
+frontend/.angular

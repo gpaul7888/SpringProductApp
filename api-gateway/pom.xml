@@ -3,6 +3,16 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
+	<!--
+		============================================================================
+		FILE ROLE: Maven descriptor for api-gateway (reactive edge service).
+		WHY IT EXISTS: Pulls in Spring Cloud Gateway (WebFlux), Eureka client, and
+		Actuator so the gateway can proxy HTTP traffic without owning any database.
+		CONNECTIONS:
+		  - Inherits versions from root pom.xml.
+		  - Bootstrapped by ApiGatewayApplication.java with application.yml.
+		============================================================================
+	-->
 	<parent>
 		<groupId>com.company.project</groupId>
 		<artifactId>product-platform</artifactId>
@@ -25,6 +35,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- Test starter enabling Spring Boot / JUnit 5 route configuration tests. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
 		</dependency>
 	</dependencies>
 

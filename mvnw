@@ -29,6 +29,13 @@
 #   MVNW_VERBOSE - true: enable verbose log; debug: trace the mvnw script; others: silence the output
 # ----------------------------------------------------------------------------
 
+# PROJECT CUSTOMISATION: always use this project's own JDK (.jdk/) when present.
+# Affects only this script's process. Re-add if the Maven Wrapper is regenerated.
+for _jdk in "$(cd "$(dirname "$0")" && pwd)"/.jdk/jdk-*; do
+  if [ -x "$_jdk/bin/javac" ]; then JAVA_HOME="$_jdk"; export JAVA_HOME; fi
+done
+unset _jdk
+
 set -euf
 [ "${MVNW_VERBOSE-}" != debug ] || set -x
 

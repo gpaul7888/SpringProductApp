@@ -1,21 +1,45 @@
+# ==============================================================================
+# FILE ROLE: Optional local PostgreSQL container definition (Docker Compose).
+# WHY IT EXISTS: Provides a ready-to-run Postgres 16 server on localhost:5432
+# with both microservice databases pre-created for machines without local Postgres.
+# CONNECTIONS:
+#   - Started by start-all.sh when DB_MODE=docker in .env.
+#   - Mounts ./docker/postgres/init/01-create-databases.sql to create auth_db.
+#   - Matches DB defaults in auth-service/src/main/resources/application.yml and
+#     product-service/src/main/resources/application.yml.
+# DATA FLOW: auth-service <-> auth_db | product-service <-> product_db (port 5432).
+# ==============================================================================
 # OPTIONAL: a PostgreSQL for machines without a local install.
 # If PostgreSQL is already installed and running on port 5432, do NOT start this
 # (the ports would clash) - just create the two databases there instead.
+# Top-level container definitions managed by Docker Compose.
 services:
+  # Service named "postgres" hosting both microservice databases.
   postgres:
+    # Lightweight PostgreSQL 16 Alpine image.
     image: postgres:16-alpine
+    # Fixed container name for easy inspection with docker ps / docker logs.
     container_name: product-platform-postgres
+    # Expose container port 5432 on host port 5432.
     ports:
       - "5432:5432"
+    # Environment variables read by Postgres on first boot.
     environment:
+      # Superuser login name matching services' DB_USERNAME default.
       POSTGRES_USER: postgres
       # Matches the services' local-development default (DB_PASSWORD).
       POSTGRES_PASSWORD: ${DB_PASSWORD:-7888}
+      # First database created automatically (product-service's DB).
       POSTGRES_DB: product_db
+    # Mount init script (read-only) and persistent data volume.
     volumes:
+      # Runs 01-create-databases.sql once when volume is brand new.
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      # Persists DB files across container restarts.
       - postgres-data:/var/lib/postgresql/data
+    # Auto-restart container after crashes or reboot unless manually stopped.
     restart: unless-stopped
 
+# Named Docker volume storing PostgreSQL data files.
 volumes:
   postgres-data:

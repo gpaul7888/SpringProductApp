@@ -3,6 +3,16 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
+	<!--
+		============================================================================
+		FILE ROLE: Maven descriptor for discovery-server (Eureka registry).
+		WHY IT EXISTS: Pulls in only Eureka Server and Actuator so this service
+		stays lightweight (no database, no security filter chain, no business logic).
+		CONNECTIONS:
+		  - Inherits versions from root pom.xml.
+		  - Bootstrapped by DiscoveryServerApplication.java with application.yml.
+		============================================================================
+	-->
 	<parent>
 		<groupId>com.company.project</groupId>
 		<artifactId>product-platform</artifactId>
@@ -21,6 +31,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- Test starter enabling Spring Boot / JUnit 5 context verification. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
 		</dependency>
 	</dependencies>
 

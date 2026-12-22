@@ -1,0 +1,288 @@
+================================================================================
+PRODUCT PLATFORM — HOW TO RUN & TEST (run.txt)
+================================================================================
+
+Covers every way to run this project: all at once, service by service, database
+only, packaged JARs, unit/slice tests, frontend build, and quick API checks.
+
+IMPORTANT (from CLAUDE.md):
+- Always run backend commands with `./mvnw` (never plain `mvn`).
+- Before running `java`, `node`, `npm`, or `npx` directly in a terminal, run:
+    source env.sh
+  from inside the project root. It only affects that single terminal.
+- On 8 GB RAM machines, keep `-Xmx256m` on each Spring Boot JVM.
+
+
+--------------------------------------------------------------------------------
+0. FIRST-TIME SETUP (DO ONCE PER MACHINE)
+--------------------------------------------------------------------------------
+1) Create `.env` from template:
+     cp .env.example .env
+   Edit `.env` and set:
+     DB_MODE=postgres    (use local PostgreSQL on localhost:5432)
+   OR:
+     DB_MODE=docker      (start PostgreSQL 16 via Docker Compose)
+   And set DB_PASSWORD if different from `7888`.
+
+2) Ensure PostgreSQL has both databases:
+   - If DB_MODE=docker: automatic on first container start (`01-create-databases.sql`).
+   - If DB_MODE=postgres: create them once via psql / pgAdmin:
+       CREATE DATABASE auth_db;
+       CREATE DATABASE product_db;
+
+3) Install frontend packages (if `frontend/node_modules` is missing):
+     source env.sh && cd frontend && npm install
+
+
+--------------------------------------------------------------------------------
+1. RUN THE WHOLE PROJECT AT ONCE
+--------------------------------------------------------------------------------
+Linux / macOS:
+  ./start-all.sh
+  - Starts PostgreSQL (if DB_MODE=docker) and waits for port 5432
+  - Starts discovery-server (:8761) and waits until port 8761 is up
+  - Starts auth-service (:8082), product-service (:8081), api-gateway (:8090)
+    with `-Xmx256m` each
+  - Starts Angular frontend (:4200) via `npm start`
+  - Writes logs to `logs/<service>.log`
+  - Open: http://localhost:4200
+  - Stop everything: press Ctrl+C in that terminal
+
+Windows:
+  start-all.cmd
+  - Prerequisite: PostgreSQL already running on localhost:5432 with auth_db
+    and product_db.
+  - Opens one command window per service + frontend.
+  - Open: http://localhost:4200
+  - Stop everything: close the opened windows (or Ctrl+C in each).
+
+
+--------------------------------------------------------------------------------
+2. RUN POSTGRESQL ONLY
+--------------------------------------------------------------------------------
+Start Docker PostgreSQL:
+  docker compose up -d
+
+Check Docker PostgreSQL logs / status:
+  docker compose ps
+  docker logs product-platform-postgres
+
+Stop Docker PostgreSQL (keeps data volume):
+  docker compose down
+
+Stop AND wipe all DB data (fresh Flyway re-run next boot):
+  docker compose down -v
+
+
+--------------------------------------------------------------------------------
+3. RUN EACH SERVICE INDIVIDUALLY (ONE TERMINAL PER SERVICE)
+--------------------------------------------------------------------------------
+Start in this exact order so Eureka is up before the other services register.
+
+--- Linux / macOS ---
+Terminal 1 — discovery-server (:8761) [wait until "Started DiscoveryServerApplication"]:
+  ./mvnw -pl discovery-server spring-boot:run -Dspring-boot.run.jvmArguments=-Xmx256m
+
+Terminal 2 — auth-service (:8082):
+  ./mvnw -pl auth-service spring-boot:run -Dspring-boot.run.jvmArguments=-Xmx256m
+
+Terminal 3 — product-service (:8081):
+  ./mvnw -pl product-service spring-boot:run -Dspring-boot.run.jvmArguments=-Xmx256m
+
+Terminal 4 — api-gateway (:8090):
+  ./mvnw -pl api-gateway spring-boot:run -Dspring-boot.run.jvmArguments=-Xmx256m
+
+Terminal 5 — Angular frontend (:4200):
+  source env.sh && cd frontend && npm start
+  (uses frontend/proxy.conf.json to forward /api/** -> http://localhost:8090)
+
+--- Windows PowerShell ---
+  .\mvnw.cmd -pl discovery-server spring-boot:run
+  .\mvnw.cmd -pl auth-service spring-boot:run
+  .\mvnw.cmd -pl product-service spring-boot:run
+  .\mvnw.cmd -pl api-gateway spring-boot:run
+  cd frontend; npm start
+
+--- Custom env var override example (single service) ---
+  DB_PASSWORD=mysecret PORT=8085 ./mvnw -pl product-service spring-boot:run -Dspring-boot.run.jvmArguments=-Xmx256m
+
+
+--------------------------------------------------------------------------------
+4. BUILD & RUN PACKAGED JARS (FASTER RESTARTS, LOWER RAM)
+--------------------------------------------------------------------------------
+Build all 4 Spring Boot JARs (skipping tests for speed):
+  ./mvnw clean package -DskipTests
+
+Build a single module JAR:
+  ./mvnw -pl product-service package -DskipTests
+
+Run the built JARs (activate Java 25 first, start discovery-server first):
+  source env.sh
+  java -Xmx256m -jar discovery-server/target/discovery-server-0.0.1-SNAPSHOT.jar
+  java -Xmx256m -jar auth-service/target/auth-service-0.0.1-SNAPSHOT.jar
+  java -Xmx256m -jar product-service/target/product-service-0.0.1-SNAPSHOT.jar
+  java -Xmx256m -jar api-gateway/target/api-gateway-0.0.1-SNAPSHOT.jar
+
+(Windows: use `mvnw.cmd` instead of `./mvnw`.)
+
+
+--------------------------------------------------------------------------------
+5. RUN UNIT & SLICE TESTS (NO DATABASE OR DOCKER NEEDED)
+--------------------------------------------------------------------------------
+All backend tests (all modules):
+  ./mvnw verify
+  (or faster unit-test phase only: ./mvnw test)
+
+Single backend module tests:
+  ./mvnw -pl auth-service test
+  ./mvnw -pl product-service test
+
+Single test class:
+  ./mvnw -pl discovery-server test -Dtest=DiscoveryServerApplicationTest
+  ./mvnw -pl api-gateway test -Dtest=ApiGatewayApplicationTest
+  ./mvnw -pl auth-service test -Dtest=AuthControllerTest
+  ./mvnw -pl auth-service test -Dtest=AuthServiceTest
+  ./mvnw -pl auth-service test -Dtest=TokenServiceTest
+  ./mvnw -pl auth-service test -Dtest=JwksControllerTest
+  ./mvnw -pl auth-service test -Dtest=UserControllerTest
+  ./mvnw -pl auth-service test -Dtest=UserServiceTest
+  ./mvnw -pl auth-service test -Dtest=AdminBootstrapRunnerTest
+  ./mvnw -pl auth-service test -Dtest=JwtKeyConfigTest
+  ./mvnw -pl product-service test -Dtest=ProductControllerTest
+  ./mvnw -pl product-service test -Dtest=ProductServiceTest
+  ./mvnw -pl product-service test -Dtest=ProductSummaryServiceTest
+
+Single test method:
+  ./mvnw -pl product-service test -Dtest=ProductServiceTest#adminCanDeleteAnyProduct
+
+Frontend tests (Vitest, single run):
+  source env.sh && cd frontend && npx ng test --watch=false
+
+Frontend tests (watch mode):
+  source env.sh && cd frontend && npm test
+
+Single frontend spec file:
+  source env.sh && cd frontend && npx ng test --watch=false --include src/app/core/auth/auth.service.spec.ts
+
+(Windows: `.\mvnw.cmd verify` and `cd frontend; npx ng test --watch=false`.)
+
+
+--------------------------------------------------------------------------------
+6. FRONTEND BUILD & SSR PREVIEW
+--------------------------------------------------------------------------------
+Production build:
+  source env.sh && cd frontend && npm run build
+
+Development watch build:
+  source env.sh && cd frontend && npm run watch
+
+Serve built SSR Express bundle (:4000):
+  source env.sh && cd frontend && API_GATEWAY_URL=http://localhost:8090 npm run serve:ssr:frontend
+  (frontend/src/server.ts proxies /api/** to API_GATEWAY_URL, defaulting to http://localhost:8090.)
+
+Build Docker images (optional):
+  docker build -f discovery-server/Dockerfile -t discovery-server .
+  docker build -f api-gateway/Dockerfile -t api-gateway .
+  docker build -f auth-service/Dockerfile -t auth-service .
+  docker build -f product-service/Dockerfile -t product-service .
+  docker build -t product-platform-frontend ./frontend
+
+
+--------------------------------------------------------------------------------
+7. ISOLATED VS CODE
+--------------------------------------------------------------------------------
+Opens this repo with Java 25 and isolated settings/extensions under .vscode-isolated/:
+  ./open-vscode.sh
+
+
+--------------------------------------------------------------------------------
+8. USEFUL URLS WHILE RUNNING
+--------------------------------------------------------------------------------
+- App UI:                 http://localhost:4200
+- Eureka dashboard:       http://localhost:8761
+- Gateway active routes:  http://localhost:8090/actuator/gateway/routes
+- auth-service Swagger:   http://localhost:8082/swagger-ui.html
+- auth-service JWKS:      http://localhost:8082/.well-known/jwks.json
+- product-service Swagger:http://localhost:8081/swagger-ui.html
+- Health probes:
+    http://localhost:8761/actuator/health
+    http://localhost:8090/actuator/health
+    http://localhost:8082/actuator/health
+    http://localhost:8081/actuator/health
+
+
+--------------------------------------------------------------------------------
+9. QUICK API SMOKE TEST WITH CURL (THROUGH GATEWAY :8090)
+--------------------------------------------------------------------------------
+Signup:
+  curl -X POST http://localhost:8090/api/auth/signup \
+    -H "Content-Type: application/json" \
+    -d '{"fullName":"Ada Lovelace","email":"ada@example.com","password":"password123"}'
+
+Login:
+  curl -X POST http://localhost:8090/api/auth/login \
+    -H "Content-Type: application/json" \
+    -d '{"email":"ada@example.com","password":"password123"}'
+
+Set token from response, then call protected endpoints:
+  TOKEN="<paste accessToken here>"
+
+  # Current user profile
+  curl http://localhost:8090/api/users/me -H "Authorization: Bearer $TOKEN"
+
+  # Create a product
+  curl -X POST http://localhost:8090/api/products \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"name":"Notebook","description":"Hardcover","price":12.50}'
+
+  # List / search products (paged)
+  curl "http://localhost:8090/api/products?q=note&page=0&size=10&sort=price,desc" \
+    -H "Authorization: Bearer $TOKEN"
+
+  # Summary (product_db + auth-service via virtual threads)
+  curl http://localhost:8090/api/products/summary \
+    -H "Authorization: Bearer $TOKEN"
+
+  # Update product id 1
+  curl -X PUT http://localhost:8090/api/products/1 \
+    -H "Authorization: Bearer $TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"name":"Notebook Pro","description":"Dotted","price":15.00}'
+
+  # Delete product id 1
+  curl -X DELETE http://localhost:8090/api/products/1 \
+    -H "Authorization: Bearer $TOKEN"
+
+
+--------------------------------------------------------------------------------
+10. LOGS & TROUBLESHOOTING
+--------------------------------------------------------------------------------
+- Check service logs after running `./start-all.sh`:
+    tail -f logs/discovery-server.log
+    tail -f logs/auth-service.log
+    tail -f logs/product-service.log
+    tail -f logs/api-gateway.log
+    tail -f logs/frontend.log
+
+- `sh: 1: ng: not found` in logs/frontend.log:
+  Run `source env.sh && cd frontend && npm install`, then restart.
+
+- PostgreSQL port 5432 clash:
+  If local Postgres is running, use `DB_MODE=postgres` (do NOT run Docker Compose).
+  If using Docker Compose, stop the local Postgres service first.
+
+- Everyone gets logged out after restarting auth-service:
+  Expected — auth-service generates a fresh RSA key pair at startup (JwtKeyConfig).
+  Log in again (product-service refreshes JWKS automatically on unknown key id).
+
+- Eureka deregistration errors when pressing Ctrl+C on `./start-all.sh`:
+  Harmless — all services receive SIGTERM simultaneously, so discovery-server
+  may stop before clients finish sending DELETE /eureka/apps/...
+
+- Brief 503 right after startup:
+  `start-all.sh` waits on ports 8761 and 8090; auth-service/product-service may
+  still be finishing Flyway or Eureka registration for a few seconds.
+
+- Never use `pkill java` or `killall java`:
+  Other Java 8 projects/Tomcat (e.g. on port 8080) may be running on this machine.

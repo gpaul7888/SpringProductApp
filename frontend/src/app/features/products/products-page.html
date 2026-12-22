@@ -1,8 +1,20 @@
+<!--
+  FILE ROLE: Main authenticated products dashboard template (/products route).
+  WHY IT EXISTS: Displays the cross-service summary cards, shared add/edit product
+  form, name search bar, paginated product table (Edit/Delete gated by server-sent
+  `product.editable`), and validation/API error alerts.
+  DATA FLOW: Reads signals from products-page.ts; events trigger API calls via product-api.ts.
+  CONNECTIONS: Bound to products-page.ts; styled by products-page.css and src/styles.css.
+  CRUD FLOW - PREVIOUS FILE: browser user action (rendered inside app.html via app.routes.ts + authGuard)
+  CRUD FLOW - NEXT FILE:     products-page.ts (save() / remove() / applySearch() / goToPage())
+  CRUD FLOW - RETURN FLOW:   reads page(), summary(), editing(), formError(), listError() signals
+-->
 <header class="intro">
   <h1>Products</h1>
   <p class="muted">Everyone sees the full catalogue. You can edit and delete the products you added.</p>
 </header>
 
+<!-- Summary stats bar populated by GET /api/products/summary (hidden if call fails). -->
 @if (summary(); as s) {
   <section class="stats" aria-label="Your summary">
     <div class="card stat">
@@ -28,13 +40,16 @@
 }
 
 <div class="layout">
+  <!-- Left card: shared form used for both Create and Edit depending on editing() signal. -->
   <section class="card editor">
     <h2>{{ editing() ? 'Edit product' : 'Add a product' }}</h2>
 
+    <!-- Displays backend 400/403/409/network error text from formError() signal. -->
     @if (formError(); as message) {
       <div class="alert alert-error" role="alert">{{ message }}</div>
     }
 
+    <!-- Submitting triggers save() in products-page.ts (novalidate uses Angular validation). -->
     <form [formGroup]="form" (ngSubmit)="save()" novalidate>
       <div class="field">
         <label for="name">Name</label>
@@ -71,7 +86,9 @@
     </form>
   </section>
 
+  <!-- Right card: search bar, paginated product table, and pager controls. -->
   <section class="card list">
+    <!-- Submitting triggers applySearch() -> GET /api/products?q=...&page=0. -->
     <form class="search" (ngSubmit)="applySearch()">
       <input type="search" placeholder="Search by name…" [formControl]="search" aria-label="Search products by name" />
       <button type="submit" class="btn btn-ghost">Search</button>
@@ -96,6 +113,7 @@
               </tr>
             </thead>
             <tbody>
+              <!-- Render one row per product, tracking by DB primary key id. -->
               @for (product of p.content; track product.id) {
                 <tr [class.selected]="editing()?.id === product.id">
                   <td>
@@ -107,9 +125,15 @@
                   <td class="muted">{{ product.ownerName ?? '—' }}</td>
                   <td class="num">{{ product.price | currency: 'USD' }}</td>
                   <td class="row-actions">
+                    <!-- Only show Edit/Delete when the server marked this row editable for the caller. -->
                     @if (product.editable) {
-                      <button type="button" class="btn btn-ghost btn-sm" (click)="startEdit(product)">Edit</button>
-                      <button type="button" class="btn btn-danger btn-sm" (click)="remove(product)">Delete</button>
+                      @if (confirmingDeleteId() === product.id) {
+                        <button type="button" class="btn btn-danger btn-sm" (click)="remove(product)">Confirm</button>
+                        <button type="button" class="btn btn-ghost btn-sm" (click)="cancelDelete()">Cancel</button>
+                      } @else {
+                        <button type="button" class="btn btn-ghost btn-sm" (click)="startEdit(product)">Edit</button>
+                        <button type="button" class="btn btn-danger btn-sm" (click)="requestDelete(product)">Delete</button>
+                      }
                     }
                   </td>
                 </tr>

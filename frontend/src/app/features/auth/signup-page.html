@@ -1,14 +1,27 @@
+<!--
+  FILE ROLE: Registration form template (/signup route).
+  WHY IT EXISTS: Captures full name, email, and password with inline hints mirroring
+  auth-service SignupRequest limits, plus error alert and link back to /login.
+  DATA FLOW: User submits -> signup-page.ts submit() -> auth.service.ts -> /api/auth/signup.
+  CONNECTIONS: Bound to signup-page.ts; styled by auth-pages.css and src/styles.css.
+  CRUD FLOW - PREVIOUS FILE: browser user input (rendered inside app.html via app.routes.ts)
+  CRUD FLOW - NEXT FILE:     signup-page.ts (submit())
+  CRUD FLOW - RETURN FLOW:   renders `error()` signal from signup-page.ts
+-->
 <section class="card auth-card">
   <h1>Create your account</h1>
   <p class="muted">It takes less than a minute.</p>
 
+  <!-- Backend 400/409/network error banner driven by error() signal. -->
   @if (error(); as message) {
     <div class="alert alert-error" role="alert">{{ message }}</div>
   }
 
+  <!-- Reactive signup form; submit() validates fields before POST /api/auth/signup. -->
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <div class="field">
       <label for="fullName">Full name</label>
+      <!-- Bound to SignupPage.form.controls.fullName (max 100 chars). -->
       <input id="fullName" type="text" formControlName="fullName" autocomplete="name" />
       @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
         <span class="hint">Enter your name (up to 100 characters).</span>
@@ -17,6 +30,7 @@
 
     <div class="field">
       <label for="email">Email</label>
+      <!-- Bound to SignupPage.form.controls.email (max 255 chars). -->
       <input id="email" type="email" formControlName="email" autocomplete="email" />
       @if (form.controls.email.touched && form.controls.email.invalid) {
         <span class="hint">Enter a valid email address.</span>
@@ -25,16 +39,19 @@
 
     <div class="field">
       <label for="password">Password</label>
+      <!-- Bound to SignupPage.form.controls.password (8 to 72 chars). -->
       <input id="password" type="password" formControlName="password" autocomplete="new-password" />
       @if (form.controls.password.touched && form.controls.password.invalid) {
         <span class="hint">Use 8 to 72 characters.</span>
       }
     </div>
 
+    <!-- Disabled while submitting() signal is true to prevent duplicate registrations. -->
     <button type="submit" class="btn full" [disabled]="submitting()">
       {{ submitting() ? 'Creating account…' : 'Sign up' }}
     </button>
   </form>
 
+  <!-- Client-side link back to /login route. -->
   <p class="switch">Already registered? <a routerLink="/login">Log in</a></p>
 </section>

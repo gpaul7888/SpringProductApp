@@ -1,24 +1,42 @@
+# ==============================================================================
+# FILE ROLE: Runtime configuration for discovery-server (Eureka registry).
+# WHY IT EXISTS: Binds the registry to port 8761, prevents it from trying to
+# register with itself, and speeds up eviction for local development.
+# CONNECTIONS:
+#   - Loaded by DiscoveryServerApplication.java.
+#   - Referenced via EUREKA_URL (default http://localhost:8761/eureka) in
+#     api-gateway, auth-service, and product-service application.yml files.
+# DATA FLOW: Inbound HTTP heartbeats & registry polls from all 3 other services.
+# CRUD FLOW - PREVIOUS FILE: api-gateway/src/main/resources/application.yml (service lookup)
+# CRUD FLOW - NEXT FILE:     returns host:port -> product-service (:8081) or auth-service (:8082)
+# ==============================================================================
 server:
+  # Listen on Eureka's standard port 8761 (overridable via PORT env var).
   port: ${PORT:8761}
 
 spring:
   application:
+    # Logical name reported in Actuator / logs.
     name: discovery-server
 
 eureka:
   instance:
+    # Hostname advertised by the Eureka server dashboard.
     hostname: localhost
   client:
     # The registry itself is not a client of another registry.
     register-with-eureka: false
+    # Do not try to pull a registry copy from another Eureka peer.
     fetch-registry: false
   server:
     # Faster eviction of stopped instances - convenient for local development.
     eviction-interval-timer-in-ms: 5000
+    # Disable Eureka's self-preservation mode so dead local services disappear quickly.
     enable-self-preservation: false
 
 management:
   endpoints:
     web:
       exposure:
+        # Expose /actuator/health and /actuator/info for status checks.
         include: health,info

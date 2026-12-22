@@ -1,6 +1,12 @@
 <!doctype html>
+<!--
+  FILE ROLE: HTML shell served to the browser before Angular boots.
+  WHY IT EXISTS: Provides the <app-root> mount element where Angular attaches the SPA.
+  CONNECTIONS: main.ts boots app/app.ts into <app-root>; styles.css is bundled globally
+  via angular.json.
+-->
 <html lang="en">
-<head>.
+<head>
   <meta charset="utf-8">
   <title>Product Platform</title>
   <base href="/">

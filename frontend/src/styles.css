@@ -1,3 +1,9 @@
+/*
+ * FILE ROLE: Global stylesheet and CSS design tokens (light + dark mode).
+ * WHY IT EXISTS: Defines shared colours, spacing, form, button, alert, and table
+ * classes reused by app.html, login-page.html, signup-page.html, and products-page.html.
+ * CONNECTIONS: Loaded globally via frontend/angular.json (`styles` array).
+ */
 /* Global design tokens and shared building blocks (buttons, cards, forms, tables). */
 :root {
   --bg: #f6f7f9;

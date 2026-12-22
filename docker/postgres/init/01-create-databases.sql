@@ -1,3 +1,15 @@
+-- =============================================================================
+-- FILE ROLE: Docker PostgreSQL first-boot database initializer.
+-- WHY IT EXISTS: Ensures the database-per-service split exists from the very
+-- first container start (POSTGRES_DB only creates one DB automatically).
+-- CONNECTIONS:
+--   - Mounted by compose.yaml into /docker-entrypoint-initdb.d/.
+--   - product_db is created by compose.yaml; auth_db is created below.
+--   - Tables inside each DB are created later by Flyway migrations:
+--       auth-service/src/main/resources/db/migration/V1__create_app_user.sql
+--       product-service/src/main/resources/db/migration/V1__init_schema.sql, V2__...
+-- =============================================================================
 -- Runs once, when the Docker volume is first created.
 -- product_db is created by POSTGRES_DB; each service owns its own database.
+-- Creates auth-service's isolated database alongside product_db (database-per-service).
 CREATE DATABASE auth_db;
